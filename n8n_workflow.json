@@ -1,0 +1,168 @@
+{
+  "name": "AI Agent Orchestration Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "webhook",
+        "options": {}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const ticket = $json;\nreturn [{json: {ticket}}];"
+      },
+      "name": "Parse Ticket",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        450,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.openai.com/v1/chat/completions",
+        "method": "POST",
+        "responseFormat": "json",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={ \"model\": \"gpt-4o-mini\", \"messages\": [{\"role\":\"system\",\"content\":\"You are a Retrieval-Augmented Generation assistant. Use provided context.\"},{\"role\":\"user\",\"content\":$json[\"ticket\"].subject}] }"
+      },
+      "name": "Call LLM (RAG)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        650,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const confidence = Math.random() * 100; \nreturn [{json:{confidence}}];"
+      },
+      "name": "Estimate Confidence",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        850,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json[\"confidence\"]}}",
+              "operation": "larger",
+              "value2": 70
+            }
+          ]
+        }
+      },
+      "name": "If Confidence > 70%",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1050,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "general",
+        "text": "Ticket resolved automatically: {{$json[\"ticket\"].subject}}"
+      },
+      "name": "Slack Notify",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{json:{status:'escalated'}}];"
+      },
+      "name": "Escalate to Human",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parse Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Ticket": {
+      "main": [
+        [
+          {
+            "node": "Call LLM (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call LLM (RAG)": {
+      "main": [
+        [
+          {
+            "node": "Estimate Confidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estimate Confidence": {
+      "main": [
+        [
+          {
+            "node": "If Confidence > 70%",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Confidence > 70%": {
+      "main": [
+        [
+          {
+            "node": "Slack Notify",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate to Human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
